@@ -1,4 +1,4 @@
-import asyncio, json
+import asyncio, json, time
 import websockets
 from kafka import KafkaProducer
 
@@ -73,7 +73,7 @@ def parse_interaction(event):
     }
 
 async def main():
-    last_seq = None
+    last_seq = int((time.time() - 3 * 3600) * 1_000_000)   # start 3 hours ago
     sent = 0
     while True:                              # reconnect if the connection drops
         url = f"{URL}&cursor={last_seq}" if last_seq else URL
@@ -94,7 +94,7 @@ async def main():
                     last_seq = event["seq"]
                     sent += 1
                     if sent % 1000 == 0:
-                        print("sent", sent)
+                        print("sent", sent, event["time"])
         except (websockets.WebSocketException, OSError) as e:
             print("connection lost:", e)
         await asyncio.sleep(3)               # wait, then resume from last_seq
