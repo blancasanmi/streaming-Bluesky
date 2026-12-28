@@ -70,7 +70,7 @@ class KafkaConsumerLoader(DataLoader):
     """Reads the messages of the last hours from Kafka, then stops.
     Used to re-train. It does not disturb the live pipeline: reading removes nothing."""
 
-    def __init__(self, spark, hours=24, servers="kafka:29092"):
+    def __init__(self, spark, hours=30, servers="kafka:29092"):
         self.spark = spark
         self.hours = hours
         self.servers = servers

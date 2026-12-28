@@ -3,6 +3,8 @@ The model that predicts ONE final number: likes, reposts or comments.
 It only knows column names. It does not know where the data comes from.
 """
 
+import json
+
 from pyspark.ml import Pipeline, PipelineModel
 from pyspark.ml.feature import VectorAssembler
 from pyspark.ml.regression import GBTRegressor
@@ -21,6 +23,7 @@ class PopularityModel:
         self.model = None                   # filled by train() or load()
         self.growth = None                  # used by the simple rule in evaluate()
         self.popular_limit = None           # from this number on, a post is "popular"
+        self.f1 = None                      # F1 after training, used by the monitoring
 
     def train(self, df: DataFrame):
         """Learn from posts whose final result is already known."""
@@ -57,7 +60,7 @@ class PopularityModel:
         )
 
     def evaluate(self, df: DataFrame) -> dict:
-        """Compare the model with the simple rule. Use it after train(), not after load()."""
+        """Compare the model with the simple rule."""
         df = self.predict(df).withColumn("rule", col(self.early_column) * self.growth)
         return {
             "model": self._score(df, f"{self.target}_predicted"),
@@ -91,9 +94,18 @@ class PopularityModel:
         }
 
     def save(self, path):
+        """Save the model, and next to it the numbers we need to evaluate it later."""
         self.model.write().overwrite().save(path)
+        numbers = {"growth": self.growth, "popular_limit": self.popular_limit, "f1": self.f1}
+        with open(f"{path}/numbers.json", "w") as file:
+            json.dump(numbers, file)
 
     def load(self, path):
-        """Use a model that is already trained (for the live predictions)."""
+        """Use a model that is already trained."""
         self.model = PipelineModel.load(path)
+        with open(f"{path}/numbers.json") as file:
+            numbers = json.load(file)
+        self.growth = numbers["growth"]
+        self.popular_limit = numbers["popular_limit"]
+        self.f1 = numbers["f1"]
         return self

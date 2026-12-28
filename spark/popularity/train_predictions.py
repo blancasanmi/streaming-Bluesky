@@ -59,8 +59,10 @@ def main():
         model = PopularityModel(target, builder.early_column(target), builder.curve_columns)
         model.train(train_df)
         print(f"{target}: popular means {model.popular_limit:.0f} or more")
-        for name, scores in model.evaluate(test_df).items():
+        results = model.evaluate(test_df)
+        for name, scores in results.items():
             print(f"  {name}: {scores}")
+        model.f1 = results["model"]["f1"]      # remembered, to notice later if it drops
         model.save(f"{settings.model_dir}/popularity_{target}")
 
 
