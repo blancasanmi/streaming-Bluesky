@@ -7,12 +7,13 @@ implements read(). Nothing else has to change.
 """
 
 import sys
+import time
 from abc import ABC, abstractmethod
 
 sys.path.append("/app/schemas")   # where schema.py is, inside Docker
 
 from pyspark.sql import DataFrame
-from pyspark.sql.functions import col
+from pyspark.sql.functions import col, from_json
 
 from schema import interactions_schema, posts_schema
 
@@ -63,3 +64,32 @@ class FileLoader(DataLoader):
             reader.schema(posts_schema).load(self.posts_path),
             reader.schema(interactions_schema).load(self.interactions_path),
         )
+
+
+class KafkaConsumerLoader(DataLoader):
+    """Reads the messages of the last hours from Kafka, then stops.
+    Used to re-train. It does not disturb the live pipeline: reading removes nothing."""
+
+    def __init__(self, spark, hours=24, servers="kafka:29092"):
+        self.spark = spark
+        self.hours = hours
+        self.servers = servers
+
+    def read(self):
+        return (
+            self._read_topic("posts", posts_schema),
+            self._read_topic("interactions", interactions_schema),
+        )
+
+    def _read_topic(self, topic, schema):
+        start = int((time.time() - self.hours * 3600) * 1000)     # Kafka wants milliseconds
+        messages = (
+            self.spark.read.format("kafka")                       # read, not readStream
+            .option("kafka.bootstrap.servers", self.servers)
+            .option("subscribe", topic)
+            .option("startingTimestamp", start)
+            .load()
+        )
+        # JSON text -> columns
+        data = from_json(col("value").cast("string"), schema).alias("data")
+        return messages.select(data).select("data.*")
