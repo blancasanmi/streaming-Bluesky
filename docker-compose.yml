@@ -30,11 +30,12 @@ services:
 
   spark:
     image: bluesky-spark
-    build:              # Spark + numpy (needed by Spark's ML library)
+    build:              # Spark + numpy (ML) + fastembed (topics)
       dockerfile_inline: |
         FROM bitnamilegacy/spark:3.5
         USER root
-        RUN pip install --no-cache-dir numpy==1.26.4
+        RUN pip install --no-cache-dir numpy==1.26.4 fastembed==0.10.0
+        RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
     container_name: bluesky-spark
     user: root          # the default user has no name, which makes spark-submit crash
     depends_on:
