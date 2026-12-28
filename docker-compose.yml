@@ -1,0 +1,66 @@
+services:
+
+  zookeeper:            # needed by Kafka
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: bluesky-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-log:/var/lib/zookeeper/log
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: bluesky-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Two doors: localhost:9092 from the laptop, kafka:29092 from Docker (Spark)
+      KAFKA_LISTENERS: PC://0.0.0.0:9092,DOCKER://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PC://localhost:9092,DOCKER://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PC:PLAINTEXT,DOCKER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  spark:
+    image: bluesky-spark
+    build:              # Spark + numpy (needed by Spark's ML library)
+      dockerfile_inline: |
+        FROM bitnamilegacy/spark:3.5
+        USER root
+        RUN pip install --no-cache-dir numpy==1.26.4
+    container_name: bluesky-spark
+    user: root          # the default user has no name, which makes spark-submit crash
+    depends_on:
+      - kafka
+      - postgres
+    ports:
+      - "4040:4040"     # Spark UI (only while a job is running)
+    volumes:
+      - ./:/app         # the project folder, seen as /app inside Spark
+
+  postgres:             # results written by Spark, read by the dashboard
+    image: postgres:16
+    container_name: bluesky-postgres
+    ports:
+      - "5432:5432"     # localhost:5432 from the laptop, postgres:5432 from Docker
+    environment:
+      # Local test values only. Never put the online database password here.
+      POSTGRES_USER: bluesky
+      POSTGRES_PASSWORD: bluesky
+      POSTGRES_DB: bluesky
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+# Docker keeps this data even after "docker compose down"
+volumes:
+  zookeeper-data:
+  zookeeper-log:
+  kafka-data:
+  postgres-data:
