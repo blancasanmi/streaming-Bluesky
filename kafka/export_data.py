@@ -1,4 +1,4 @@
-import gzip, json, os
+import gzip, json, os, random
 from kafka import KafkaConsumer
 
 def read_topic(topic):
@@ -17,6 +17,8 @@ os.makedirs("data/training_data", exist_ok=True)
 post_uris = set()
 with gzip.open("data/training_data/posts.json.gz", "wt") as f:
     for post in read_topic("posts"):
+        if random.random() > 0.2:        # keep about 1 in 5 posts
+            continue
         if "en" in (post["langs"] or []) and post["post_uri"] not in post_uris:
             post_uris.add(post["post_uri"])
             f.write(json.dumps(post) + "\n")

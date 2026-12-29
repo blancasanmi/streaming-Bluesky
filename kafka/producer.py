@@ -1,4 +1,5 @@
-import asyncio, json, time
+import asyncio, json, sys, time
+from datetime import datetime, timezone
 import websockets
 from kafka import KafkaProducer
 
@@ -73,14 +74,21 @@ def parse_interaction(event):
     }
 
 async def main():
-    last_seq = int((time.time() - 3 * 3600) * 1_000_000)   # start 3 hours ago
+    last_seq, stop_time = None, None         # no numbers given = live
+    if len(sys.argv) == 3:                   # e.g. 24 18 = from 24 to 18 hours ago
+        start, stop = float(sys.argv[1]), float(sys.argv[2])
+        last_seq = int((time.time() - start * 3600) * 1_000_000)
+        stop_time = datetime.fromtimestamp(time.time() - stop * 3600 + 60, timezone.utc).isoformat()
     sent = 0
-    while True:                              # reconnect if the connection drops
+    while True:                              # reconnect if the connection drops                       # reconnect if the connection drops
         url = f"{URL}&cursor={last_seq}" if last_seq else URL
         try:
             async with websockets.connect(url, subprotocols=["xrpc.v1.json"]) as ws:
                 async for message in ws:
                     event = json.loads(message)["payload"]
+                    if stop_time and event["time"] >= stop_time:
+                        print("finished")
+                        return
                     if event.get("operation") != "create":
                         continue
                     try:
