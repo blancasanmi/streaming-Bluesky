@@ -58,7 +58,7 @@ def main():
     for target in settings.targets:
         model = PopularityModel(target, builder.early_column(target), builder.curve_columns)
         model.train(train_df)
-        print(f"{target}: popular means {model.popular_limit:.0f} or more")
+        print(target)
         results = model.evaluate(test_df)
         for name, scores in results.items():
             print(f"  {name}: {scores}")

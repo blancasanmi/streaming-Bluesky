@@ -52,8 +52,6 @@ class Monitor:
         train_df, test_df = split_by_time(self._read_posts(self.settings.hours))
         new = self._new_model().train(train_df)
 
-        # "Popular" must mean the same for both, or the comparison is not fair
-        current.popular_limit = new.popular_limit
         for model in (current, new):
             model.f1 = model.evaluate(test_df)["model"]["f1"]
 

@@ -14,6 +14,11 @@ from pyspark.sql.functions import avg, col, count, expm1, greatest, lit, log1p, 
 from pyspark.sql.functions import sum as sum_
 
 
+def top_10_limit(df, column):
+    """The number that separates the top 10% of the rows from the rest."""
+    return df.approxQuantile(column, [0.9], 0.001)[0]
+
+
 class PopularityModel:
 
     def __init__(self, target, early_column, inputs):
@@ -22,7 +27,6 @@ class PopularityModel:
         self.inputs = inputs                # names of the input columns
         self.model = None                   # filled by train() or load()
         self.growth = None                  # used by the simple rule in evaluate()
-        self.popular_limit = None           # from this number on, a post is "popular"
         self.f1 = None                      # F1 after training, used by the monitoring
 
     def train(self, df: DataFrame):
@@ -43,10 +47,6 @@ class PopularityModel:
             sum_(self.early_column).alias("early"),
         ).first()
         self.growth = total["final"] / max(total["early"], 1)
-
-        # Popular = top 10% of the training posts (and at least 1)
-        top_10 = df.approxQuantile(f"{self.target}_final", [0.9], 0.001)[0]
-        self.popular_limit = max(top_10, 1)
         return self
 
     def predict(self, df: DataFrame) -> DataFrame:
@@ -73,8 +73,9 @@ class PopularityModel:
         recall: of the really popular posts, how many we found.
         f1: precision and recall in one number (closer to 1 is better)."""
         final, guess = col(f"{self.target}_final"), col(guess_column)
-        said_popular = guess >= self.popular_limit
-        is_popular = final >= self.popular_limit
+        # Popular = top 10%. Never with 0: in reposts, most posts have 0
+        said_popular = (guess >= top_10_limit(df, guess_column)) & (guess > 0)
+        is_popular = (final >= top_10_limit(df, f"{self.target}_final")) & (final > 0)
 
         row = df.agg(
             avg(abs_(final - guess)).alias("error"),
@@ -96,7 +97,7 @@ class PopularityModel:
     def save(self, path):
         """Save the model, and next to it the numbers we need to evaluate it later."""
         self.model.write().overwrite().save(path)
-        numbers = {"growth": self.growth, "popular_limit": self.popular_limit, "f1": self.f1}
+        numbers = {"growth": self.growth, "f1": self.f1}
         with open(f"{path}/numbers.json", "w") as file:
             json.dump(numbers, file)
 
@@ -106,6 +107,5 @@ class PopularityModel:
         with open(f"{path}/numbers.json") as file:
             numbers = json.load(file)
         self.growth = numbers["growth"]
-        self.popular_limit = numbers["popular_limit"]
         self.f1 = numbers["f1"]
         return self
