@@ -1,0 +1,5 @@
+[theme]
+base = "light"
+primaryColor = "#257de0"
+textColor = "#12385e"
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400..800&display=swap"

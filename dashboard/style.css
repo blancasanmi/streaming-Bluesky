@@ -1,0 +1,27 @@
+/* Page: blue sky background */
+.stApp { background: linear-gradient(#b9dcfb 0, #e4f2fe 420px, #f4f9fe 900px); }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stSidebar"] { background: rgba(255, 255, 255, 0.45); }
+h1 { font-weight: 800 !important; }
+
+/* White rounded boxes */
+.st-key-lines, .st-key-bars, .st-key-words, .st-key-game0, .st-key-game1, .card {
+  background: white;
+  border: 0 !important;
+  border-radius: 20px;
+  box-shadow: 0 6px 24px rgba(30, 90, 150, 0.10);
+}
+
+/* Top pick cards. --color is the color of the topic, set in dashboard.py */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.card { padding: 20px; min-height: 250px; display: flex; flex-direction: column; color: #12385e; }
+.topic { font-weight: 800; }
+.topic::before { content: "● "; color: var(--color); }
+.post { font-size: 17px; line-height: 1.4; margin: 14px 0 auto; overflow-wrap: anywhere; }
+.number { font-size: 34px; font-weight: 800; line-height: 1; margin-top: 16px; }
+.small { font-size: 14px; color: #4b6a88; margin-top: 4px; }
+
+/* Bar: likes at 30 min compared with the prediction */
+.bar { height: 10px; border-radius: 5px; margin-top: 12px; overflow: hidden;
+       background: color-mix(in srgb, var(--color) 25%, white); }
+.bar div { height: 100%; background: var(--color); }
